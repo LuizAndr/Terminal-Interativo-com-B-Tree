@@ -32,7 +32,13 @@ pip install matplotlib
 python terminal.py
 ```
 
-4. Execute o **benchmark com matplotlib**:
+4. Execute os **testes de correção** da árvore B+:
+
+```bash
+python testes.py
+```
+
+5. Execute o **benchmark com matplotlib**:
 
 ```bash
 python benchmark.py
@@ -44,6 +50,7 @@ python benchmark.py
 
 - `terminal.py`: interface interativa do terminal Unix/Linux simulado.
 - `arvore.py`: implementação da estrutura de dados B+ Tree.
+- `testes.py`: testes de correção da B+ Tree (inserção, busca, remoção e propriedades estruturais).
 - `benchmark.py`: script de benchmark de desempenho com geração de gráfico via `matplotlib`.
 - `relatorio.md`: relatório técnico detalhado do projeto.
 - `Esquema_visual.png`: esquema visual da estrutura e funcionamento do projeto.

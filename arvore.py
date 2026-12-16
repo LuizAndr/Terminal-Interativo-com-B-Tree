@@ -31,6 +31,12 @@ class BplusTree:
         self.order = order
         self.root = Node(order, is_leaf=True)
 
+    def _min_keys(self, node):
+        # folhas guardam no máximo (order - 1) chaves; nós internos no máximo order ponteiros
+        if node.is_leaf:
+            return math.ceil((self.order - 1) / 2)
+        return math.ceil(self.order / 2) - 1
+
     def is_empty(self):
         # retorna True se a raiz não contém nenhuma chave
         return not self.root.keys
@@ -168,9 +174,8 @@ class BplusTree:
             # se não encontrar, encerra
             return
 
-        # calcula mínimo de chaves permitido (underflow)
-        min_keys = math.ceil((self.order - 1) / 2)
-        if len(leaf.keys) < min_keys and leaf != self.root:
+        # se a folha ficou abaixo do mínimo permitido (underflow), rebalanceia
+        if leaf is not self.root and len(leaf.keys) < self._min_keys(leaf):
             self._handle_underflow(leaf)
 
     def _handle_underflow(self, node):
@@ -184,7 +189,7 @@ class BplusTree:
 
         parent = node.parent
         idx = parent.pointers.index(node)
-        min_keys = math.ceil((self.order - 1) / 2)
+        min_keys = self._min_keys(node)
 
         # tenta pegar de irmão esquerdo
         if idx > 0:
@@ -207,33 +212,39 @@ class BplusTree:
             self._merge_with_sibling(node, parent.pointers[idx + 1], parent, sep_idx=idx)
 
     def _borrow_from_sibling(self, node, sibling, parent, idx, is_left):
-        # reequilibra nós retirando chave do irmão e ajustando pai
+        # reequilibra nós retirando uma entrada do irmão e ajustando a chave separadora no pai
         if is_left:
-            # retira último item do irmão esquerdo
-            k = sibling.keys.pop(-1)
+            # separador entre o irmão esquerdo e o nó: parent.keys[idx - 1]
             if node.is_leaf:
+                # em folhas, a própria chave (com seu valor) passa para o nó
+                k = sibling.keys.pop(-1)
                 v = sibling.values.pop(-1)
+                node.keys.insert(0, k)
                 node.values.insert(0, v)
-            child_ptr = None
-            if not node.is_leaf:
+                # a nova primeira chave do nó vira o separador
+                parent.keys[idx - 1] = k
+            else:
+                # em nós internos, a chave "gira": o separador desce e a última chave do irmão sobe
+                node.keys.insert(0, parent.keys[idx - 1])
+                parent.keys[idx - 1] = sibling.keys.pop(-1)
                 child_ptr = sibling.pointers.pop(-1)
                 node.pointers.insert(0, child_ptr)
                 child_ptr.parent = node
-            node.keys.insert(0, parent.keys[idx - 1])
-            parent.keys[idx - 1] = k
         else:
-            # retira primeiro item do irmão direito
-            k = sibling.keys.pop(0)
+            # separador entre o nó e o irmão direito: parent.keys[idx]
             if node.is_leaf:
+                k = sibling.keys.pop(0)
                 v = sibling.values.pop(0)
+                node.keys.append(k)
                 node.values.append(v)
-            child_ptr = None
-            if not node.is_leaf:
+                # o separador passa a ser a nova primeira chave do irmão direito
+                parent.keys[idx] = sibling.keys[0]
+            else:
+                node.keys.append(parent.keys[idx])
+                parent.keys[idx] = sibling.keys.pop(0)
                 child_ptr = sibling.pointers.pop(0)
                 node.pointers.append(child_ptr)
                 child_ptr.parent = node
-            node.keys.append(parent.keys[idx])
-            parent.keys[idx] = k
 
     def _merge_with_sibling(self, left, right, parent, sep_idx):
         # funde dois nós (left e right) removendo a chave separadora do pai
@@ -257,9 +268,9 @@ class BplusTree:
         parent.pointers.remove(right)
 
         # trata underflow recursivamente, se necessário
-        if parent != self.root and len(parent.pointers) < math.ceil(self.order / 2):
+        if parent is not self.root and len(parent.keys) < self._min_keys(parent):
             self._handle_underflow(parent)
-        elif parent == self.root and not parent.keys:
+        elif parent is self.root and not parent.keys:
             # se raiz ficou sem chaves, ajusta nova raiz
             self.root = left
             left.parent = None
